@@ -1,0 +1,20 @@
+# 敏感/私密文件，不入库
+data_new/llm_key.txt
+
+# 本地运行时/虚拟环境（数 GB，可重建）
+_torch_gpu/
+_enc_test/
+
+# 日志与临时文件
+server_logs/
+bond_show/server_logs/
+*.log
+_o.txt
+_refresh_out.txt
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# Excel 打开工作簿时生成的临时锁文件
+~$*
