@@ -1,20 +1,42 @@
-# 敏感/私密文件，不入库
-data_new/llm_key.txt
+# ============================================================
+# 公开仓库只分享代码；以下内容不入库（本地保留，不影响运行）
+# ============================================================
 
-# 本地运行时/虚拟环境（数 GB，可重建）
-_torch_gpu/
-_enc_test/
+# 数据（含特征 CSV / 原始数据 / 预测结果 / 看板数据）
+data/
+data_new/
+data_ori/
+bond_show/data/
+model_nn/out/
 
-# 日志与临时文件
+# WorkBuddy 内部状态（记忆 / 自动化，不公开）
+.workbuddy/
+bond_show/.workbuddy/
+
+# 发布产物（由 build_publish.py 生成，WorkBuddy 本地读取后上线，不入库）
+publish/
+bond_show/publish/
+
+# 日志
+*.log
 server_logs/
 bond_show/server_logs/
-*.log
-_o.txt
-_refresh_out.txt
 
-# Python 缓存
+# 本地环境 / 诊断临时文件
+_torch_gpu/
+_enc_test/
 __pycache__/
 *.pyc
-
-# Excel 打开工作簿时生成的临时锁文件
+*.bak
+*.bak_旧版
 ~$*
+_o.txt
+_refresh_out.txt
+_diag_scan*.py
+
+# 本地密钥 / 配置
+token.txt
+llm_key.txt
+token_api.config
+search_api.config
+*key*.txt
