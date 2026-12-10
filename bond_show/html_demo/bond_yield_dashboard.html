@@ -4797,7 +4797,24 @@ init();
       const prev = simMap.get(mt);
       if (!prev || (isFinite(llmV) && !prev.hasLlm)) simMap.set(mt, { t: mt, v: lv, hasLlm: isFinite(llmV) });
     }
-    const simPts = [...simMap.values()].sort((a, b) => a.t - b.t);
+    const simRawPts = [...simMap.values()].sort((a, b) => a.t - b.t);
+    // 平滑模拟走势：不同期限信号在同一到期日附近交错，原始点位锯齿明显。
+    // 对每个点位取近 14 天内其之前的预测值做加权平均，权重按半衰期 5 天指数衰减，
+    // 越接近当前日期权重越高；首点保持原值，整体趋势与量级不变。
+    const SIM_HALF_LIFE_DAYS = 5;
+    const SIM_LOOKBACK_DAYS = 14;
+    const simPts = simRawPts.map((point, i) => {
+      let weightSum = 0;
+      let valueSum = 0;
+      for (let j = i; j >= 0; j--) {
+        const ageDays = (point.t - simRawPts[j].t) / 86400000;
+        if (ageDays > SIM_LOOKBACK_DAYS) break;
+        const weight = Math.pow(0.5, ageDays / SIM_HALF_LIFE_DAYS);
+        weightSum += weight;
+        valueSum += weight * simRawPts[j].v;
+      }
+      return { t: point.t, v: weightSum > 0 ? valueSum / weightSum : point.v };
+    });
 
     // 逐到期日：模型模拟值 vs 当日实际收益率，用于画偏差连线与下方偏差明细
     const actualMap = new Map(pts.map(p => [p.x, p.y]));
