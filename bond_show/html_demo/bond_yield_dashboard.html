@@ -174,7 +174,7 @@ body {
   flex-direction: column;
   gap: 16px;
 }
-/* 首页总览：左侧走势图，右侧「关键指标 + 模块快照」紧贴堆叠并与左侧等高 */
+/* 首页总览：左侧走势图，右侧「关键指标 + 模块快照」独立卡片堆叠，右列与左侧等高 */
 .overview-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);
@@ -187,6 +187,7 @@ body {
 .overview-side {
   display: flex;
   flex-direction: column;
+  gap: 16px;
   height: 100%;
   min-width: 0;
 }
@@ -198,9 +199,6 @@ body {
 }
 .overview-side > .card + .card {
   flex: 1 1 auto;
-  margin-top: -1px;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
 }
 .card {
   background: #ffffff;
@@ -1157,7 +1155,7 @@ canvas {
           <div id="fwdRayBox" style="width:100%;min-height:230px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:13px;">
             等待模型信号与收益率数据加载…
           </div>
-          <p style="color:#888;font-size:12px;margin:8px 0 0;">黑线=近45交易日实际收益率；浅蓝实线=历史各发出日信号在其到期日的隐含点位连成的模拟走势（非逐日模型输出）；绿/红色竖线=该到期日模型预测与实际收益率的偏差（绿=预测低于实际、红=高于实际），下方逐点偏差条同步标注；蓝色虚线=最新信号从发出日到 h5/h10/h15/h20 到期日的未来隐含路径。彩色圆点对应右侧图例，点位优先取LLM修正，否则融合，再否则XGB。数据来自预测项目40/41脚本。</p>
+          <p style="color:#888;font-size:12px;margin:8px 0 0;">黑线=近45交易日实际收益率；浅蓝实线=历史各发出日信号在其到期日的隐含点位经日期加权平滑后的模拟走势（越接近当前日期权重越高，非逐日模型输出）；绿/红色竖线=该到期日模型预测与实际收益率的偏差（绿=预测低于实际、红=高于实际，微小偏差已弱化），下方逐点偏差条同步标注；蓝色虚线=最新信号从发出日到 h5/h10/h15/h20 到期日的未来隐含路径。彩色圆点对应右侧图例，点位优先取LLM修正，否则融合，再否则XGB。数据来自预测项目40/41脚本。</p>
         </section>
         <div class="overview-side">
           <section class="card">
@@ -4799,10 +4797,10 @@ init();
     }
     const simRawPts = [...simMap.values()].sort((a, b) => a.t - b.t);
     // 平滑模拟走势：不同期限信号在同一到期日附近交错，原始点位锯齿明显。
-    // 对每个点位取近 14 天内其之前的预测值做加权平均，权重按半衰期 5 天指数衰减，
+    // 对每个点位取近 30 天内其之前的预测值做加权平均，权重按半衰期 10 天指数衰减，
     // 越接近当前日期权重越高；首点保持原值，整体趋势与量级不变。
-    const SIM_HALF_LIFE_DAYS = 5;
-    const SIM_LOOKBACK_DAYS = 14;
+    const SIM_HALF_LIFE_DAYS = 10;
+    const SIM_LOOKBACK_DAYS = 30;
     const simPts = simRawPts.map((point, i) => {
       let weightSum = 0;
       let valueSum = 0;
@@ -4841,6 +4839,24 @@ init();
     const X = t => L + (t - x0) / (xMax - x0) * (plotR - L);
     const Y = v => T + (ymax - v) / (ymax - ymin) * (H - T - B);
     const seg = arr => arr.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+    // Catmull-Rom 转三次贝塞尔：让平滑后的模拟走势以圆滑曲线连接，避免折线尖角
+    const smoothPath = arr => {
+      if (!arr.length) return '';
+      if (arr.length < 3) return arr.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      let d = `M${arr[0].x.toFixed(1)},${arr[0].y.toFixed(1)}`;
+      for (let i = 0; i < arr.length - 1; i++) {
+        const p0 = arr[Math.max(0, i - 1)];
+        const p1 = arr[i];
+        const p2 = arr[i + 1];
+        const p3 = arr[Math.min(arr.length - 1, i + 2)];
+        const c1x = p1.x + (p2.x - p0.x) / 6;
+        const c1y = p1.y + (p2.y - p0.y) / 6;
+        const c2x = p2.x - (p3.x - p1.x) / 6;
+        const c2y = p2.y - (p3.y - p1.y) / 6;
+        d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+      }
+      return d;
+    };
     const svg = [];
     for (let i = 0; i <= 4; i++) {
       const v = ymin + (ymax - ymin) * i / 4;
@@ -4855,14 +4871,18 @@ init();
     svg.push(`<line x1="${xNow.toFixed(1)}" y1="${T}" x2="${xNow.toFixed(1)}" y2="${(H - B).toFixed(1)}" stroke="#cbd5e1" stroke-dasharray="3,3"/>`);
 
     if (simPts.length > 1) {
-      // 偏差连线：在每个到期日，从实际值垂直连到模拟值，绿=模拟低于实际、红=高于实际
+      // 偏差连线：在每个到期日，从实际值垂直连到模拟值，绿=模拟低于实际、红=高于实际。
+      // 仅突出 >=2.5bp 的显著偏差，微小偏差弱化或忽略，避免密集竖线形成视觉噪点。
       for (const d of simDetail) {
+        const gapBp = Math.abs(d.diffBp);
+        if (gapBp < 0.6) continue;
         const col = d.diffBp <= 0 ? '#10b981' : '#ef4444';
+        const strong = gapBp >= 2.5;
         const xx = X(d.t), yA = Y(d.actual), yS = Y(d.sim);
-        svg.push(`<line x1="${xx.toFixed(1)}" y1="${yA.toFixed(1)}" x2="${xx.toFixed(1)}" y2="${yS.toFixed(1)}" stroke="${col}" stroke-width="2.6" stroke-opacity="0.8" stroke-linecap="round"/>`);
+        svg.push(`<line x1="${xx.toFixed(1)}" y1="${yA.toFixed(1)}" x2="${xx.toFixed(1)}" y2="${yS.toFixed(1)}" stroke="${col}" stroke-width="${strong ? 1.7 : 1.1}" stroke-opacity="${strong ? 0.5 : 0.2}" stroke-linecap="round"/>`);
       }
       const simXY = simPts.map(p => ({ x: X(p.t), y: Y(p.v) }));
-      svg.push(`<polyline points="${seg(simXY)}" fill="none" stroke="#0ea5e9" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`);
+      svg.push(`<path d="${smoothPath(simXY)}" fill="none" stroke="#0ea5e9" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`);
       for (const p of simPts) {
         const d = simDetailMap.get(p.t);
         const col = d ? (d.diffBp <= 0 ? '#10b981' : '#ef4444') : '#0ea5e9';
