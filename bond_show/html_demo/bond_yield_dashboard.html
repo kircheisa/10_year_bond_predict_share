@@ -174,6 +174,34 @@ body {
   flex-direction: column;
   gap: 16px;
 }
+/* 首页总览：左侧走势图，右侧「关键指标 + 模块快照」紧贴堆叠并与左侧等高 */
+.overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+.overview-grid > .card {
+  height: 100%;
+}
+.overview-side {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+.overview-side > .card {
+  margin: 0;
+}
+.overview-side > .card:first-child {
+  flex: 0 0 auto;
+}
+.overview-side > .card + .card {
+  flex: 1 1 auto;
+  margin-top: -1px;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
 .card {
   background: #ffffff;
   border: 1px solid #e2e8f0;
@@ -1003,6 +1031,7 @@ canvas {
 }
 @media (max-width: 1120px) {
   .app-shell,
+  .overview-grid,
   .panel-grid-2,
   .panel-grid-2.equal {
     grid-template-columns: 1fr;
@@ -1122,7 +1151,7 @@ canvas {
           </div>
         </div>
       </section>
-      <div class="panel-grid-2 equal">
+      <div class="overview-grid">
         <section class="card">
           <div class="section-title" id="fwdRayTitle">实际走势 vs 模型模拟走势（前向隐含点位）</div>
           <div id="fwdRayBox" style="width:100%;min-height:230px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:13px;">
@@ -1130,38 +1159,40 @@ canvas {
           </div>
           <p style="color:#888;font-size:12px;margin:8px 0 0;">黑线=近45交易日实际收益率；浅蓝实线=历史各发出日信号在其到期日的隐含点位连成的模拟走势（非逐日模型输出）；绿/红色竖线=该到期日模型预测与实际收益率的偏差（绿=预测低于实际、红=高于实际），下方逐点偏差条同步标注；蓝色虚线=最新信号从发出日到 h5/h10/h15/h20 到期日的未来隐含路径。彩色圆点对应右侧图例，点位优先取LLM修正，否则融合，再否则XGB。数据来自预测项目40/41脚本。</p>
         </section>
-        <section class="card">
-          <div class="section-title">关键指标</div>
-          <div class="list-grid">
-            <div class="mini-kpi">
-              <div class="label">近 5 日变化</div>
-              <div class="value" id="mini5d">--</div>
+        <div class="overview-side">
+          <section class="card">
+            <div class="section-title">关键指标</div>
+            <div class="list-grid">
+              <div class="mini-kpi">
+                <div class="label">近 5 日变化</div>
+                <div class="value" id="mini5d">--</div>
+              </div>
+              <div class="mini-kpi">
+                <div class="label">近 60 日变化</div>
+                <div class="value" id="mini60d">--</div>
+              </div>
+              <div class="mini-kpi">
+                <div class="label">20 日年化波动</div>
+                <div class="value" id="miniVol20">--</div>
+              </div>
+              <div class="mini-kpi">
+                <div class="label">250 日区间位置</div>
+                <div class="value" id="miniRangePos">--</div>
+              </div>
             </div>
-            <div class="mini-kpi">
-              <div class="label">近 60 日变化</div>
-              <div class="value" id="mini60d">--</div>
+          </section>
+          <section class="card">
+            <div class="section-title">模块快照</div>
+            <table class="analysis-table">
+              <tbody id="overviewTableBody">
+                <tr><td>数据状态</td><td>等待加载</td><td>默认读取 Excel 后自动更新</td></tr>
+              </tbody>
+            </table>
+            <div class="helper-text" style="margin-top: 12px;">
+              左侧菜单可切换到各独立功能模块：`历史走势`、`模拟预测`、`统计分析`、`数据管理`、`AI 解读`、`报告中心`。
             </div>
-            <div class="mini-kpi">
-              <div class="label">20 日年化波动</div>
-              <div class="value" id="miniVol20">--</div>
-            </div>
-            <div class="mini-kpi">
-              <div class="label">250 日区间位置</div>
-              <div class="value" id="miniRangePos">--</div>
-            </div>
-          </div>
-        </section>
-        <section class="card">
-          <div class="section-title">模块快照</div>
-          <table class="analysis-table">
-            <tbody id="overviewTableBody">
-              <tr><td>数据状态</td><td>等待加载</td><td>默认读取 Excel 后自动更新</td></tr>
-            </tbody>
-          </table>
-          <div class="helper-text" style="margin-top: 12px;">
-            左侧菜单可切换到各独立功能模块：`历史走势`、`模拟预测`、`统计分析`、`数据管理`、`AI 解读`、`报告中心`。
-          </div>
-        </section>
+          </section>
+        </div>
       </div>
     </section>
 
