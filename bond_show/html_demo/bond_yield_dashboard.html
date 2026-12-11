@@ -1020,9 +1020,6 @@ canvas {
 .fwd-row { display: flex; gap: 10px; align-items: stretch; width: 100%; flex: 1 1 auto; min-height: 320px; }
 .fwd-row svg { flex: 1 1 auto; min-width: 0; width: 100%; height: 100%; display: block; }
 .fwd-legend { flex: 0 0 auto; min-width: 180px; align-self: stretch; font: 12px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; }
-.fwd-devs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 10px; font: 11px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif; }
-.fwd-dev-label { color: #64748b; font-weight: 600; }
-.fwd-chip { border: 1px solid #e2e8f0; border-radius: 6px; padding: 3px 8px; background: #f8fafc; white-space: nowrap; color: #334155; }
 @media (max-width: 720px) {
   .fwd-row { flex-direction: column; }
   .fwd-legend { width: 100%; min-width: 0; }
@@ -1151,11 +1148,11 @@ canvas {
       </section>
       <div class="overview-grid">
         <section class="card">
-          <div class="section-title" id="fwdRayTitle">实际走势 vs 模型模拟走势（前向隐含点位）</div>
+          <div class="section-title" id="fwdRayTitle">实际走势 vs 模型前向点位</div>
           <div id="fwdRayBox" style="width:100%;min-height:230px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:13px;">
             等待模型信号与收益率数据加载…
           </div>
-          <p style="color:#888;font-size:12px;margin:8px 0 0;">黑线=近45交易日实际收益率；浅蓝实线=历史各发出日信号在其到期日的隐含点位经日期加权平滑后的模拟走势（越接近当前日期权重越高，非逐日模型输出）；绿/红色竖线=该到期日模型预测与实际收益率的偏差（绿=预测低于实际、红=高于实际，微小偏差已弱化），下方逐点偏差条同步标注；蓝色虚线=最新信号从发出日到 h5/h10/h15/h20 到期日的未来隐含路径。彩色圆点对应右侧图例，点位优先取LLM修正，否则融合，再否则XGB。数据来自预测项目40/41脚本。</p>
+          <p style="color:#888;font-size:12px;margin:8px 0 0;">黑线=近45交易日实际收益率；蓝色虚线=最新信号从发出日到 h5/h10/h15/h20 到期日的未来隐含路径。彩色圆点对应右侧图例，点位优先取LLM修正，否则融合，再否则XGB。数据来自预测项目40/41脚本。</p>
         </section>
         <div class="overview-side">
           <section class="card">
@@ -4780,49 +4777,6 @@ init();
     const xMax = Math.max(x1, ...maturities) + 4 * dayMs;
     const W = 760, H = 580, L = 48, R = 16, T = 24, B = 56;
     const plotR = W - R;
-    const lastT = pts[pts.length - 1].x;
-
-    // 历史模拟走势：各历史发出日信号在其到期日的隐含点位，按到期日去重后连成一条线。
-    const simRows = window.__sigData.simHistory || window.__sigData.history || [];
-    const simMap = new Map();
-    for (const r of simRows) {
-      const mt = parseYMD(r['到期日']);
-      if (!isFinite(mt) || mt > lastT) continue;
-      const llmV = parseFloat(r['修正隐含点位(%)']);
-      const lv = isFinite(llmV) ? llmV
-        : (parseFloat(r['融合隐含点位(%)']) || parseFloat(r['隐含点位估算(%)']));
-      if (!isFinite(lv)) continue;
-      const prev = simMap.get(mt);
-      if (!prev || (isFinite(llmV) && !prev.hasLlm)) simMap.set(mt, { t: mt, v: lv, hasLlm: isFinite(llmV) });
-    }
-    const simRawPts = [...simMap.values()].sort((a, b) => a.t - b.t);
-    // 平滑模拟走势：不同期限信号在同一到期日附近交错，原始点位锯齿明显。
-    // 对每个点位取近 30 天内其之前的预测值做加权平均，权重按半衰期 10 天指数衰减，
-    // 越接近当前日期权重越高；首点保持原值，整体趋势与量级不变。
-    const SIM_HALF_LIFE_DAYS = 10;
-    const SIM_LOOKBACK_DAYS = 30;
-    const simPts = simRawPts.map((point, i) => {
-      let weightSum = 0;
-      let valueSum = 0;
-      for (let j = i; j >= 0; j--) {
-        const ageDays = (point.t - simRawPts[j].t) / 86400000;
-        if (ageDays > SIM_LOOKBACK_DAYS) break;
-        const weight = Math.pow(0.5, ageDays / SIM_HALF_LIFE_DAYS);
-        weightSum += weight;
-        valueSum += weight * simRawPts[j].v;
-      }
-      return { t: point.t, v: weightSum > 0 ? valueSum / weightSum : point.v };
-    });
-
-    // 逐到期日：模型模拟值 vs 当日实际收益率，用于画偏差连线与下方偏差明细
-    const actualMap = new Map(pts.map(p => [p.x, p.y]));
-    const simDetail = [];
-    for (const p of simPts) {
-      const a = actualMap.get(p.t);
-      if (!isFinite(a)) continue;
-      simDetail.push({ t: p.t, sim: p.v, actual: a, diffBp: (p.v - a) * 100 });
-    }
-    const simDetailMap = new Map(simDetail.map(d => [d.t, d]));
 
     const levels = [];
     for (const s of sig) {
@@ -4831,7 +4785,6 @@ init();
         if (isFinite(v)) levels.push(v);
       }
     }
-    for (const p of simPts) levels.push(p.v);
     let ymin = Math.min(...pts.map(p => p.y), ...levels);
     let ymax = Math.max(...pts.map(p => p.y), ...levels);
     const pad = Math.max((ymax - ymin) * 0.10, 0.02);
@@ -4839,24 +4792,6 @@ init();
     const X = t => L + (t - x0) / (xMax - x0) * (plotR - L);
     const Y = v => T + (ymax - v) / (ymax - ymin) * (H - T - B);
     const seg = arr => arr.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-    // Catmull-Rom 转三次贝塞尔：让平滑后的模拟走势以圆滑曲线连接，避免折线尖角
-    const smoothPath = arr => {
-      if (!arr.length) return '';
-      if (arr.length < 3) return arr.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-      let d = `M${arr[0].x.toFixed(1)},${arr[0].y.toFixed(1)}`;
-      for (let i = 0; i < arr.length - 1; i++) {
-        const p0 = arr[Math.max(0, i - 1)];
-        const p1 = arr[i];
-        const p2 = arr[i + 1];
-        const p3 = arr[Math.min(arr.length - 1, i + 2)];
-        const c1x = p1.x + (p2.x - p0.x) / 6;
-        const c1y = p1.y + (p2.y - p0.y) / 6;
-        const c2x = p2.x - (p3.x - p1.x) / 6;
-        const c2y = p2.y - (p3.y - p1.y) / 6;
-        d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
-      }
-      return d;
-    };
     const svg = [];
     for (let i = 0; i <= 4; i++) {
       const v = ymin + (ymax - ymin) * i / 4;
@@ -4869,26 +4804,6 @@ init();
     svg.push(`<circle cx="${xNow.toFixed(1)}" cy="${yNow.toFixed(1)}" r="4.5" fill="#0f172a"/>`);
     svg.push(`<text x="${(xNow - 8).toFixed(1)}" y="${(yNow - 10).toFixed(1)}" font-size="11" font-weight="bold" text-anchor="end" fill="#0f172a">${esc2(window.__sigData.yieldNow || '')}</text>`);
     svg.push(`<line x1="${xNow.toFixed(1)}" y1="${T}" x2="${xNow.toFixed(1)}" y2="${(H - B).toFixed(1)}" stroke="#cbd5e1" stroke-dasharray="3,3"/>`);
-
-    if (simPts.length > 1) {
-      // 偏差连线：在每个到期日，从实际值垂直连到模拟值，绿=模拟低于实际、红=高于实际。
-      // 仅突出 >=2.5bp 的显著偏差，微小偏差弱化或忽略，避免密集竖线形成视觉噪点。
-      for (const d of simDetail) {
-        const gapBp = Math.abs(d.diffBp);
-        if (gapBp < 0.6) continue;
-        const col = d.diffBp <= 0 ? '#10b981' : '#ef4444';
-        const strong = gapBp >= 2.5;
-        const xx = X(d.t), yA = Y(d.actual), yS = Y(d.sim);
-        svg.push(`<line x1="${xx.toFixed(1)}" y1="${yA.toFixed(1)}" x2="${xx.toFixed(1)}" y2="${yS.toFixed(1)}" stroke="${col}" stroke-width="${strong ? 1.7 : 1.1}" stroke-opacity="${strong ? 0.5 : 0.2}" stroke-linecap="round"/>`);
-      }
-      const simXY = simPts.map(p => ({ x: X(p.t), y: Y(p.v) }));
-      svg.push(`<path d="${smoothPath(simXY)}" fill="none" stroke="#0ea5e9" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`);
-      for (const p of simPts) {
-        const d = simDetailMap.get(p.t);
-        const col = d ? (d.diffBp <= 0 ? '#10b981' : '#ef4444') : '#0ea5e9';
-        svg.push(`<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="3.2" fill="${col}" stroke="#fff" stroke-width="1.2"/>`);
-      }
-    }
 
     const forward = [];
     for (const s of sig) {
@@ -4917,37 +4832,22 @@ init();
       svg.push(`<text x="${X(t).toFixed(1)}" y="${(H - 12).toFixed(1)}" font-size="10" text-anchor="middle" fill="#94a3b8">${md(t)}</text>`);
     }
 
-    let gapSum = 0, gapN = 0, gapMax = 0;
-    for (const d of simDetail) {
-      const ad = Math.abs(d.diffBp);
-      gapSum += ad; gapN++;
-      if (ad > gapMax) gapMax = ad;
-    }
-    const gapText = gapN ? `模拟 vs 实际：平均 <b style="color:#0f172a;">${(gapSum / gapN).toFixed(1)}bp</b> · 最大 <b style="color:#0f172a;">${gapMax.toFixed(1)}bp</b>（${gapN}个到期点）` : '';
     const legend = `
       <div style="font-weight:700;color:#334155;margin-bottom:5px;">前向点位</div>
       <div style="display:grid;grid-template-columns:10px 28px 46px 48px;gap:5px 6px;align-items:center;">${legendRows.join('')}</div>
       <div style="margin-top:8px;padding-top:6px;border-top:1px solid #f1f5f9;color:#475569;font-size:11px;line-height:1.7;">
         <div><span style="display:inline-block;width:14px;border-top:2px solid #0f172a;vertical-align:middle;margin-right:5px;"></span>实际收益率（历史）</div>
-        <div><span style="display:inline-block;width:14px;border-top:2px solid #0ea5e9;vertical-align:middle;margin-right:5px;"></span>模拟走势（历史信号到期点位）</div>
-        <div><span style="display:inline-block;width:3px;height:11px;background:linear-gradient(#10b981,#ef4444);vertical-align:middle;margin-right:6px;border-radius:2px;"></span>预测偏差（绿=低于实际 / 红=高于实际）</div>
         <div><span style="display:inline-block;width:14px;border-top:2px dashed #2563eb;vertical-align:middle;margin-right:5px;"></span>最新信号未来路径</div>
       </div>
-      ${gapText ? `<div style="margin-top:8px;color:#64748b;font-size:11px;">${gapText}</div>` : ''}
       <div style="margin-top:8px;padding-top:6px;border-top:1px solid #f1f5f9;color:#64748b;font-size:11px;">共同起点<br><b style="color:#0f172a;">${esc2(window.__sigData.asof || '')}</b> ${esc2(window.__sigData.yieldNow || '')}</div>
     `;
     // 让卡片变为弹性列布局，图表纵向填满，消除下方留白
     const card = box.closest('.card');
     if (card) { card.style.display = 'flex'; card.style.flexDirection = 'column'; card.classList.add('fwd-card'); }
     box.style.cssText = 'display:flex;flex-direction:column;flex:1 1 auto;width:100%;min-height:230px;';
-    const devChips = simDetail.map(d => {
-      const col = d.diffBp <= 0 ? '#10b981' : '#ef4444';
-      const sign = d.diffBp > 0 ? '+' : '';
-      return `<span class="fwd-chip" style="border-color:${col}44;"><b>${md(d.t)}</b> 模${d.sim.toFixed(3)} / 实${d.actual.toFixed(3)} <span style="color:${col};font-weight:700;">${sign}${d.diffBp.toFixed(1)}bp</span></span>`;
-    }).join('');
-    box.innerHTML = `<div class="fwd-row"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${svg.join('')}</svg><div class="fwd-legend">${legend}</div></div>${devChips ? `<div class="fwd-devs"><span class="fwd-dev-label">逐点偏差：</span>${devChips}</div>` : ''}`;
+    box.innerHTML = `<div class="fwd-row"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${svg.join('')}</svg><div class="fwd-legend">${legend}</div></div>`;
     const t = document.getElementById('fwdRayTitle');
-    if (t) t.textContent = `实际走势 vs 模型模拟走势（前向隐含点位 · ${window.__sigData.asof}发出）`;
+    if (t) t.textContent = `实际走势 vs 模型前向点位（${window.__sigData.asof}发出）`;
     raysRenderedFor = window.__sigData.asof;
   }
 
