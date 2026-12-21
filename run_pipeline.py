@@ -60,11 +60,12 @@ STEPS = [
     ("30h20", "特征构建 h20", MODEL_NEW, "30_", ["--horizon", "20"]),
     ("32", "派生特征增强", MODEL_NEW, "32_", []),
     ("38", "无买卖行为特征", MODEL_NEW, "38_", []),
-    ("40", "时点预测(XGB+NN)", MODEL_NEW, "40_", []),
+    ("40", "时点预测(XGB+NN)", MODEL_NEW, "40_", ["--no-nn"]),  # 隔离venv仅CPU torch，NN训练过慢；融合退化为XGB
     ("41", "大模型信息修正", MODEL_NEW, "41_", []),
     ("42", "主要因子与LLM解读", MODEL_NEW, "42_", []),
     ("43", "导出PDF", MODEL_NEW, "43_", []),
     ("44", "信号对账", MODEL_NEW, "44_", []),
+    ("45c", "逐日预测实况对照", MODEL_NEW, "45c_", []),
     ("export", "刷新面板数据", BOND_SHOW, "export_", []),
 ]
 

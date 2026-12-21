@@ -10,14 +10,19 @@
   python forecast_track/daily_track.py                # 先跑现有预测流程(40)，再写入/更新当天一行
   python forecast_track/daily_track.py --skip-predict # 不跑模型，仅把台账最新发出日同步进 Excel
   python forecast_track/daily_track.py --no-nn        # 预测时跳过 NN 支路
+  python forecast_track/daily_track.py --force        # 忽略新鲜度检查（数据确实没更新时手动强跑）
+
+数据未更新时（原始 Excel 今天没保存，或 10Y 收益率未更新到最近交易日）脚本会提示并跳过，
+不会运行预测、也不会写入跟踪表。
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import os
 import subprocess
 import sys
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from openpyxl import Workbook, load_workbook
@@ -30,6 +35,9 @@ XLSX = HERE / "预测跟踪.xlsx"
 LEDGER = ROOT / "data_new" / "预测记录.csv"
 FIXES = ROOT / "data_new" / "out" / "大模型修正.csv"
 PREDICT_SCRIPT = ROOT / "model_new" / "40_最新时点预测.py"
+DATA_XLSX = ROOT / "data_ori" / "2026_ori_data_new.xlsx"
+SHEET_D = "滚动稳健标准化日频"
+YCOL = "中国:国债到期收益率:10年"
 
 START_DATE = "2026-12-09"          # 只跟踪此日期之后的真实向前预测
 SHEET = "预测跟踪"
@@ -68,6 +76,49 @@ def header_color(name: str) -> str:
         if name.startswith(h):
             return HEADER_COLORS[h]
     return "334155"
+
+
+def latest_source_date() -> date | None:
+    """与 40 脚本同口径：日频 sheet 里 10Y 收益率最新一个非 0 完整日期。"""
+    import pandas as pd
+
+    raw = pd.read_excel(DATA_XLSX, sheet_name=SHEET_D, header=None)
+    hi = raw.index[raw[0] == "指标名称"][0]
+    names = list(raw.iloc[hi, 1:])
+    df = raw.iloc[hi + 1:].copy()
+    df.columns = ["date"] + names
+    df["date"] = pd.to_datetime(df["date"], errors="coerce")
+    df = df.dropna(subset=["date"]).set_index("date")
+    if YCOL not in df.columns:
+        return None
+    y = pd.to_numeric(df[YCOL], errors="coerce").replace(0, pd.NA).dropna()
+    return y.index.max().date() if len(y) else None
+
+
+def prev_business_day(day: date) -> date:
+    d = day - timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d
+
+
+def check_freshness() -> tuple[date | None, str]:
+    """返回 (asof, 错误说明)。错误说明非空表示当天数据未就绪，应跳过。"""
+    today = date.today()
+    if not DATA_XLSX.exists():
+        return None, f"原始数据文件不存在：{DATA_XLSX}"
+    saved = datetime.fromtimestamp(DATA_XLSX.stat().st_mtime).date()
+    if saved < today:
+        return None, (f"原始数据文件今天尚未更新（最后保存于 {saved}），"
+                      f"请先刷新并保存 {DATA_XLSX.name}")
+    asof = latest_source_date()
+    if asof is None:
+        return None, f"原始数据里没有有效的 10Y 收益率（{SHEET_D} / {YCOL}）"
+    expected = prev_business_day(today)
+    if asof < expected:
+        return None, (f"数据最新只到 {asof}，尚未更新到最近交易日 {expected}，"
+                      f"请先刷新 Wind 数据后重跑")
+    return asof, ""
 
 
 def build_record(day: str, rows: list[dict], fixes: list[dict]) -> dict:
@@ -164,8 +215,9 @@ def upsert(rec: dict) -> None:
         for ci, name in enumerate(HEADERS, start=1):
             cell = ws.cell(row=ri, column=ci)
             if name.endswith("偏差(bp)"):
-                pred = get_column_letter(COL[f"{name[:-len('偏差(bp)')]}预测(%)"])
-                act = get_column_letter(COL[f"{name[:-len('偏差(bp)')]}实际(%)"])
+                head = name[:-len("偏差(bp)")]
+                pred = get_column_letter(COL[f"{head}预测(%)"] + 1)
+                act = get_column_letter(COL[f"{head}实际(%)"] + 1)
                 cell.value = (f'=IF(AND(ISNUMBER({pred}{ri}),ISNUMBER({act}{ri})),'
                               f'ROUND(({pred}{ri}-{act}{ri})*100,1),"")')
             else:
@@ -188,14 +240,28 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--skip-predict", action="store_true", help="不运行 40 预测，仅同步台账")
     ap.add_argument("--no-nn", action="store_true", help="预测时跳过 NN 支路")
+    ap.add_argument("--force", action="store_true", help="忽略数据新鲜度检查，强制运行")
     args = ap.parse_args()
+
+    if not args.force:
+        asof, warn = check_freshness()
+        if warn:
+            print(f"[SKIP] {warn}", flush=True)
+            print("       未运行预测，也未写入跟踪表；更新原始数据后重跑即可。", flush=True)
+            return 3
+        print(f"[0/2] 数据已更新：原始数据最新 10Y 日期 {asof}", flush=True)
 
     if not args.skip_predict:
         cmd = [sys.executable, "-X", "utf8", str(PREDICT_SCRIPT)]
         if args.no_nn:
             cmd.append("--no-nn")
         print("[1/2] 运行现有预测流程:", " ".join(cmd), flush=True)
-        rc = subprocess.run(cmd, cwd=str(ROOT)).returncode
+        env = dict(os.environ)
+        overlay = ROOT / "_torch_gpu"
+        if (overlay / "torch").is_dir():
+            env["PYTHONPATH"] = str(overlay) + (
+                os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+        rc = subprocess.run(cmd, cwd=str(ROOT), env=env).returncode
         if rc != 0:
             print(f"[ERROR] 预测流程失败 rc={rc}，未写入跟踪表", flush=True)
             return rc
@@ -212,6 +278,9 @@ def main() -> int:
         print(f"[ERROR] 台账中没有 {START_DATE} 及之后的预测记录", flush=True)
         return 2
     day = days[-1]
+    if not args.force and day < prev_business_day(date.today()).isoformat():
+        print(f"[SKIP] 台账最新发出日 {day} 早于最近交易日，预测未前进，不写入跟踪表", flush=True)
+        return 3
     rows = [r for r in ledger if r.get("发出日") == day]
     fixes = read_csv_rows(FIXES)
 

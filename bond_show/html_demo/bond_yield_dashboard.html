@@ -3,7 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>中国十年期国债收益率仪表板</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>中国十年期国债收益率仪表板 · v19(隐藏回测准确率模块)</title>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body {
@@ -174,31 +177,20 @@ body {
   flex-direction: column;
   gap: 16px;
 }
-/* 首页总览：左侧走势图，右侧「关键指标 + 模块快照」独立卡片堆叠，右列与左侧等高 */
+/* 已下线模块（保留代码，日后需要可移除本规则恢复）：模拟预测、历史走势(已并入统计分析)、数据管理、报告中心 */
+.module-nav-btn[data-module="forecast"], #module-forecast,
+.module-nav-btn[data-module="history"], #module-history,
+.module-nav-btn[data-module="data"], #module-data,
+.module-nav-btn[data-module="report"], #module-report { display: none !important; }
+/* 首页总览：前向图铺满整页宽度 */
 .overview-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   align-items: stretch;
 }
 .overview-grid > .card {
-  height: 100%;
-}
-.overview-side {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  height: 100%;
-  min-width: 0;
-}
-.overview-side > .card {
-  margin: 0;
-}
-.overview-side > .card:first-child {
-  flex: 0 0 auto;
-}
-.overview-side > .card + .card {
-  flex: 1 1 auto;
+  height: auto;   /* 不随网格 stretch 拉高，图高由 SVG 固定 380px 决定 */
 }
 .card {
   background: #ffffff;
@@ -1014,12 +1006,12 @@ canvas {
   font-size: 12px;
   line-height: 1.7;
 }
-/* 前向隐含点位图：让图表纵向填满卡片，消除下方留白；窄屏图例下沉避免挤扁 SVG */
+/* 前向隐含点位图：高度锁死 380px（与页面其他图表一致），只允许宽度随页面拉宽；禁止任何纵向弹性拉伸；窄屏图例下沉 */
 .fwd-card { display: flex; flex-direction: column; }
-#fwdRayBox { display: flex; flex-direction: column; flex: 1 1 auto; width: 100%; min-height: 230px; }
-.fwd-row { display: flex; gap: 10px; align-items: stretch; width: 100%; flex: 1 1 auto; min-height: 320px; }
-.fwd-row svg { flex: 1 1 auto; min-width: 0; width: 100%; height: 100%; display: block; }
-.fwd-legend { flex: 0 0 auto; min-width: 180px; align-self: stretch; font: 12px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; }
+#fwdRayBox { display: flex; flex-direction: column; width: 100%; min-height: 380px; }
+.fwd-row { display: flex; gap: 10px; align-items: flex-start; width: 100%; }
+.fwd-row svg { flex: 1 1 auto; min-width: 0; width: 100%; height: 380px; max-height: 380px; display: block; }
+.fwd-legend { flex: 0 0 210px; width: 210px; font: 12px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; box-sizing: border-box; overflow-wrap: break-word; }
 @media (max-width: 720px) {
   .fwd-row { flex-direction: column; }
   .fwd-legend { width: 100%; min-width: 0; }
@@ -1053,7 +1045,8 @@ canvas {
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 </head>
 <body>
-<div id="app" class="app-shell">
+<div id="verBanner" style="position:fixed;top:0;left:0;right:0;z-index:99999;background:#dc2626;color:#fff;font:600 12px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei',sans-serif;padding:5px 14px;text-align:center;box-shadow:0 1px 6px rgba(0,0,0,.2);">看板 v19 · 隐藏「各期限回测准确率」模块（若未更新请按 Ctrl+F5 强制刷新）</div>
+<div id="app" class="app-shell" style="padding-top:26px;">
   <aside class="sidebar">
     <div class="brand-block">
       <div class="brand-title-row">
@@ -1073,7 +1066,7 @@ canvas {
         </svg>
         <div class="brand-title">国债收益率分析<br>预测平台</div>
       </div>
-      <div class="brand-subtitle">将历史走势、模拟预测、统计分析、数据管理、AI 解读和报告输出拆分为独立模块。</div>
+      <div class="brand-subtitle">按总览看板、模型预测、统计分析、AI 解读和相关数据分区浏览。</div>
     </div>
     <div class="alert-banner" id="sidebarAlert">
       当前页面已按功能模块分区，可从左侧菜单独立浏览。
@@ -1082,26 +1075,26 @@ canvas {
       <button class="module-nav-btn active" data-module="overview" type="button">
         <span class="module-nav-main"><span class="module-icon"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 14h10v10H14zM24 14h10v10H24zM14 24h10v10H14zM24 24h10v10H24z" fill="#2563eb"/></svg></span><span>总览看板</span></span>
       </button>
-      <button class="module-nav-btn" data-module="history" type="button">
-        <span class="module-nav-main"><span class="module-icon"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 32c8-12 16-8 24-4" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" fill="none"/><circle cx="10" cy="32" r="2.5" fill="#f59e0b"/><circle cx="34" cy="28" r="2.5" fill="#10b981"/></svg></span><span>历史走势</span></span>
+      <button class="module-nav-btn" data-module="signal" type="button">
+        <span class="module-nav-main"><span class="module-icon"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M24 6l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#2563eb"/><path d="M14 34l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#10b981"/></svg></span><span>模型预测</span></span>
       </button>
       <button class="module-nav-btn" data-module="stats" type="button">
         <span class="module-nav-main"><span class="module-icon"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="12" y="20" width="6" height="16" fill="#2563eb" rx="2"/><rect x="21" y="14" width="6" height="22" fill="#8b5cf6" rx="2"/><rect x="30" y="18" width="6" height="18" fill="#10b981" rx="2"/></svg></span><span>统计分析</span></span>
       </button>
-      <button class="module-nav-btn" data-module="forecast" type="button">
-        <span class="module-nav-main"><span class="module-icon"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 24c0-6 4-10 10-10s10 4 10 10-4 10-10 10-10-4-10-10z" fill="rgba(37,99,235,0.2)" stroke="#2563eb" stroke-width="2"/><path d="M18 18v12M22 16v16M26 18v12" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/></svg></span><span>模拟预测</span></span>
-      </button>
-      <button class="module-nav-btn" data-module="signal" type="button">
-        <span class="module-nav-main"><span class="module-icon"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M24 6l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#2563eb"/><path d="M14 34l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#10b981"/></svg></span><span>真实模型信号</span></span>
-      </button>
       <button class="module-nav-btn" data-module="ai" type="button">
         <span class="module-nav-main"><span class="module-icon"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="10" fill="rgba(37,99,235,0.15)" stroke="#2563eb" stroke-width="2"/><path d="M20 22l3 3 5-5" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 14v4M24 30v4" stroke="#2563eb" stroke-width="1.5" stroke-linecap="round"/></svg></span><span>AI 解读</span></span>
       </button>
-      <button class="module-nav-btn" data-module="data" type="button">
-        <span class="module-nav-main"><span class="module-icon"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="12" width="28" height="24" rx="4" fill="rgba(37,99,235,0.15)" stroke="#2563eb" stroke-width="2"/><path d="M14 18h20M14 24h20M14 30h12" stroke="#2563eb" stroke-width="1.5"/></svg></span><span>数据管理</span></span>
-      </button>
       <button class="module-nav-btn" data-module="otherData" type="button">
         <span class="module-nav-main"><span class="module-icon"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="14" width="28" height="20" rx="3" fill="rgba(37,99,235,0.15)" stroke="#2563eb" stroke-width="2"/><path d="M14 20h20M14 25h20M14 30h16" stroke="#2563eb" stroke-width="1.5"/></svg></span><span>相关数据</span></span>
+      <!-- 以下模块已下线（CSS 隐藏），保留代码便于日后恢复 -->
+      <button class="module-nav-btn" data-module="forecast" type="button">
+        <span class="module-nav-main"><span class="module-icon"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 24c0-6 4-10 10-10s10 4 10 10-4 10-10 10-10-4-10-10z" fill="rgba(37,99,235,0.2)" stroke="#2563eb" stroke-width="2"/><path d="M18 18v12M22 16v16M26 18v12" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/></svg></span><span>模拟预测</span></span>
+      </button>
+      <button class="module-nav-btn" data-module="history" type="button">
+        <span class="module-nav-main"><span class="module-icon"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 32c8-12 16-8 24-4" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" fill="none"/><circle cx="10" cy="32" r="2.5" fill="#f59e0b"/><circle cx="34" cy="28" r="2.5" fill="#10b981"/></svg></span><span>历史走势</span></span>
+      </button>
+      <button class="module-nav-btn" data-module="data" type="button">
+        <span class="module-nav-main"><span class="module-icon"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="12" width="28" height="24" rx="4" fill="rgba(37,99,235,0.15)" stroke="#2563eb" stroke-width="2"/><path d="M14 18h20M14 24h20M14 30h12" stroke="#2563eb" stroke-width="1.5"/></svg></span><span>数据管理</span></span>
       </button>
       <button class="module-nav-btn" data-module="report" type="button">
         <span class="module-nav-main"><span class="module-icon"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="12" y="10" width="24" height="28" rx="2" fill="rgba(37,99,235,0.15)" stroke="#2563eb" stroke-width="2"/><path d="M16 16h16M16 21h12M16 26h14M16 31h10" stroke="#2563eb" stroke-width="1.5"/></svg></span><span>报告中心</span></span>
@@ -1149,64 +1142,36 @@ canvas {
       <div class="overview-grid">
         <section class="card">
           <div class="section-title" id="fwdRayTitle">实际走势 vs 模型前向点位</div>
-          <div id="fwdRayBox" style="width:100%;min-height:230px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:13px;">
+          <div id="fwdRayBox" style="width:100%;min-height:380px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:13px;">
             等待模型信号与收益率数据加载…
           </div>
-          <p style="color:#888;font-size:12px;margin:8px 0 0;">黑线=近45交易日实际收益率；蓝色虚线=最新信号从发出日到 h5/h10/h15/h20 到期日的未来隐含路径。彩色圆点对应右侧图例，点位优先取LLM修正，否则融合，再否则XGB。数据来自预测项目40/41脚本。</p>
+          <p style="color:#888;font-size:12px;margin:8px 0 0;">黑实线=近45交易日实际收益率；<b>色带=h10 方向考核带，只画在已有真实数据的评估区间内：带宽只表达每个 h10 到期考核节点上方向判断的对错——判断对了（✓）该点带宽收窄（绿），判断错了（✗）带宽放大（红），带中心始终锚定真实值；灰色段=尚无 h10 考核结果的评估区间（默认宽度）；未来段没有真实值和考核结果，不画带，只显示预测线</b>。蓝虚线=模型方向情景路径（方向由模型给出，形态取自历史同方向真实片段，历史情景法，不用未来数据）。h10 到期后回填真实值（绿实线+✓/✗）；模型考核指标为方向命中率，不考核点位。数据来自逐日预测实况对照台账（45脚本每日滚动更新）。</p>
         </section>
-        <div class="overview-side">
-          <section class="card">
-            <div class="section-title">关键指标</div>
-            <div class="list-grid">
-              <div class="mini-kpi">
-                <div class="label">近 5 日变化</div>
-                <div class="value" id="mini5d">--</div>
-              </div>
-              <div class="mini-kpi">
-                <div class="label">近 60 日变化</div>
-                <div class="value" id="mini60d">--</div>
-              </div>
-              <div class="mini-kpi">
-                <div class="label">20 日年化波动</div>
-                <div class="value" id="miniVol20">--</div>
-              </div>
-              <div class="mini-kpi">
-                <div class="label">250 日区间位置</div>
-                <div class="value" id="miniRangePos">--</div>
-              </div>
-            </div>
-          </section>
-          <section class="card">
-            <div class="section-title">模块快照</div>
-            <table class="analysis-table">
-              <tbody id="overviewTableBody">
-                <tr><td>数据状态</td><td>等待加载</td><td>默认读取 Excel 后自动更新</td></tr>
-              </tbody>
-            </table>
-            <div class="helper-text" style="margin-top: 12px;">
-              左侧菜单可切换到各独立功能模块：`历史走势`、`模拟预测`、`统计分析`、`数据管理`、`AI 解读`、`报告中心`。
-            </div>
-          </section>
-        </div>
       </div>
-    </section>
 
-    <section class="module-panel" id="module-history">
+      <!-- 总览页核心：真实模型四周期方向信号 -->
       <section class="card">
-        <div class="section-title">历史走势模块</div>
-        <div class="chart-card">
-          <canvas id="historyChart"></canvas>
+        <div class="section-title">真实模型 · 四周期方向信号（下行概率，&gt;0.5 看下行=债涨）</div>
+        <div class="kpi-strip-4" style="margin-bottom:12px;">
+          <div class="mini-metric"><div class="label">发出日</div><div class="value" id="ovSigAsof">--</div><div class="sub" id="ovSigMode">加载中</div></div>
+          <div class="mini-metric"><div class="label">当日收盘收益率</div><div class="value" id="ovSigYield">--</div><div class="sub">10年期国债（%）</div></div>
+          <div class="mini-metric"><div class="label">LLM消息面倾向</div><div class="value" id="ovSigSentiment">--</div><div class="sub">指修正方向，非最终信号</div></div>
+          <div class="mini-metric"><div class="label">最早到期日</div><div class="value" id="ovSigMaturity">--</div><div class="sub">h5 到期对账点</div></div>
         </div>
-        <div class="range-controls">
-          <button class="range-btn active" data-range="all">全部</button>
-          <button class="range-btn" data-range="10y">10年</button>
-          <button class="range-btn" data-range="5y">5年</button>
-          <button class="range-btn" data-range="3y">3年</button>
-          <button class="range-btn" data-range="1y">1年</button>
-          <button class="range-btn" data-range="6m">6个月</button>
+        <div class="table-card">
+          <table class="model-score-table">
+            <thead>
+              <tr><th>周期</th><th>到期日</th><th>XGB</th><th>NN</th><th>融合</th><th>信号（融合）</th><th>LLM修正</th><th>信号（LLM修正）</th><th>XGB隐含点位</th><th>融合隐含点位</th><th>修正隐含点位</th></tr>
+            </thead>
+            <tbody id="ovSigTableBody">
+              <tr><td colspan="11">等待加载真实模型信号（需 news_proxy 并已运行 40/41 脚本）。</td></tr>
+            </tbody>
+          </table>
         </div>
       </section>
     </section>
+
+    <!-- 历史走势模块已并入「统计分析」顶部，代码保留于 #module-stats 内，日后可移回 -->
 
     <section class="module-panel" id="module-forecast">
       <section class="card">
@@ -1591,7 +1556,8 @@ canvas {
           </section>
         </div>
 
-        <section class="card">
+        <!-- 各期限回测准确率模块已隐藏（保留代码，日后需要可移除本注释块的 display:none 恢复） -->
+        <section class="card" id="signalAccuracyCard" style="display:none !important;">
           <div class="section-title">各期限近一年回测准确率（融合信号）</div>
           <div class="table-card">
             <table class="model-score-table">
@@ -1603,11 +1569,46 @@ canvas {
             <li>口径：滚动样本外（OOS）逐日信号，融合概率 = (XGB概率 + NN概率)/2，阈值 0.5；窗口按四个期限共同可得区间截取。</li>
           </ul>
         </section>
+
+        <section class="card">
+          <div class="section-title">预测历史复盘（逐日台账，到期自动回填真实值与方向命中）</div>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
+            <span style="font-size:12px;color:#64748b;">筛选发出日：</span>
+            <select id="histLedgerDateFilter" style="font-size:13px;padding:5px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#334155;cursor:pointer;">
+              <option value="">全部日期</option>
+            </select>
+            <span id="histLedgerCount" style="font-size:12px;color:#94a3b8;"></span>
+          </div>
+          <div class="table-card" style="max-height:420px;overflow-y:auto;">
+            <table class="model-score-table">
+              <thead><tr><th>发出日</th><th>周期</th><th>到期日</th><th>发出日收益率</th><th>预测点位</th><th>状态</th><th>到期真实点位</th><th>偏差bp</th><th>方向命中</th></tr></thead>
+              <tbody id="histLedgerBody"><tr><td colspan="9">等待加载台账数据…</td></tr></tbody>
+            </table>
+          </div>
+          <ul class="helper-list">
+            <li>每条 = 当日发出的预测（h5/h10/h15/h20 各一条），到期后自动回填该日真实收益率并判定方向命中；复盘"当时预测 vs 后来真实"直接看此表。</li>
+            <li>偏差bp = 预测点位 − 到期真实点位；方向命中只看方向（预测下行且真实下行 = ✓），不考核点位误差。</li>
+          </ul>
+        </section>
       </div>
     </section>
 
     <section class="module-panel" id="module-stats">
       <div class="panel-stack">
+        <section class="card">
+          <div class="section-title">十年期国债历史走势</div>
+          <div class="chart-card">
+            <canvas id="historyChart"></canvas>
+          </div>
+          <div class="range-controls">
+            <button class="range-btn active" data-range="all">全部</button>
+            <button class="range-btn" data-range="10y">10年</button>
+            <button class="range-btn" data-range="5y">5年</button>
+            <button class="range-btn" data-range="3y">3年</button>
+            <button class="range-btn" data-range="1y">1年</button>
+            <button class="range-btn" data-range="6m">6个月</button>
+          </div>
+        </section>
         <section class="card">
           <div class="section-title">统计分析模块</div>
           <div class="stats-grid">
@@ -1832,13 +1833,13 @@ const MODULE_META = {
     icon: '<path d="M10 24c0-6 4-10 10-10s10 4 10 10-4 10-10 10-10-4-10-10z" fill="rgba(37,99,235,0.1)" stroke="#2563eb" stroke-width="2"/><path d="M18 18v12M22 16v16M26 18v12" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/>'
   },
   signal: {
-    title: '真实模型信号',
+    title: '模型预测',
     subtitle: '生产管线四周期方向预测（XGB/BiGRU融合/大模型修正），数据来自预测项目 40/41 脚本的最新台账。',
     icon: '<path d="M24 6l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#2563eb"/><path d="M14 34l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#10b981"/>'
   },
   stats: { 
     title: '统计分析', 
-    subtitle: '集中查看描述统计、分布特征和年度汇总，不与图表和 AI 解读混在一起。',
+    subtitle: '顶部为十年期国债历史走势（可切换时间区间），下方集中查看描述统计、分布特征和年度汇总。',
     icon: '<rect x="12" y="20" width="6" height="16" fill="#2563eb" rx="2"/><rect x="21" y="14" width="6" height="22" fill="#8b5cf6" rx="2"/><rect x="30" y="18" width="6" height="18" fill="#10b981" rx="2"/><path d="M8 36h32" stroke="#cbd5e1" stroke-width="1.5"/>'
   },
   data: { 
@@ -2038,6 +2039,7 @@ function renderActiveModule() {
   if (!state.data.length) return;
   if (state.currentModule === 'history') renderHistory();
   if (state.currentModule === 'stats') {
+    renderHistory();          // 历史走势已并入统计分析顶部，切到该模块时绘制十年期国债历史图
     renderDistribution();
     renderYearTable();
   }
@@ -2781,10 +2783,11 @@ function updateSummaryUI(summary) {
   document.getElementById('yearRange').textContent = `${formatPct(summary.yearMin.value, 2)} ~ ${formatPct(summary.yearMax.value, 2)}`;
   document.getElementById('yearRangeDate').textContent = `${formatDate(summary.yearStart.date)} → ${formatDate(summary.yearEnd.date)}`;
 
-  document.getElementById('mini5d').textContent = formatSignedPct(summary.change5d, 3);
-  document.getElementById('mini60d').textContent = formatSignedPct(summary.change60d, 3);
-  document.getElementById('miniVol20').textContent = Number.isFinite(summary.vol20) ? `${(summary.vol20 * 100).toFixed(1)}bp` : '--';
-  document.getElementById('miniRangePos').textContent = Number.isFinite(summary.pos250) ? `${(summary.pos250 * 100).toFixed(1)}%` : '--';
+  const setIf = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  setIf('mini5d', formatSignedPct(summary.change5d, 3));
+  setIf('mini60d', formatSignedPct(summary.change60d, 3));
+  setIf('miniVol20', Number.isFinite(summary.vol20) ? `${(summary.vol20 * 100).toFixed(1)}bp` : '--');
+  setIf('miniRangePos', Number.isFinite(summary.pos250) ? `${(summary.pos250 * 100).toFixed(1)}%` : '--');
 
   document.getElementById('statN').textContent = summary.count;
   document.getElementById('statMean').textContent = formatPct(summary.mean, 3);
@@ -2886,6 +2889,7 @@ function renderAnalysisInsightChart() {
 
 function renderOverviewModule() {
   const tbody = document.getElementById('overviewTableBody');
+  if (!tbody) return;  // 模块快照已从总览移除
   if (!state.summary) {
     tbody.innerHTML = '<tr><td>数据状态</td><td>等待加载</td><td>默认读取 Excel 后自动更新</td></tr>';
     return;
@@ -4693,6 +4697,34 @@ init();
       document.getElementById('sigMaturity').textContent =
         (data.signals.find(s => s.horizon === 'h5') || {}).maturity || '--';
 
+      // 总览页核心信号卡片（与真实模型信号模块同源同步渲染）
+      const setOv = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setOv('ovSigAsof', data.asof);
+      setOv('ovSigMode', data.mode || '');
+      setOv('ovSigYield', data.yieldNow || '--');
+      setOv('ovSigSentiment', data.llmSentiment || '未修正');
+      setOv('ovSigMaturity', (data.signals.find(s => s.horizon === 'h5') || {}).maturity || '--');
+
+      const sigColor = v => v == null ? '#64748b' : probColor(v);
+      const sigText = (sig, v) => sig || (v == null ? '' : (v >= 0.5 ? '下行(债涨)' : '上行(债跌)'));
+      const rowHtml = s => {
+        const p = s.llmProb != null ? s.llmProb : s.fusion;
+        const fusionSig = sigText(s.fusionSignal, s.fusion);
+        const llmSig = sigText(s.llmSignal, s.llmProb);
+        return `<tr>
+          <td><b>${esc(s.horizon)}</b></td><td>${esc(s.maturity)}</td>
+          <td>${s.xgb == null ? '--' : s.xgb.toFixed(3)}</td>
+          <td>${s.nn == null ? '--' : s.nn.toFixed(3)}</td>
+          <td>${s.fusion == null ? '--' : s.fusion.toFixed(3)}</td>
+          <td style="color:${sigColor(s.fusion)};">${esc(fusionSig || '--')}</td>
+          <td style="color:${sigColor(p)};font-weight:700;">${s.llmProb == null ? '--' : s.llmProb.toFixed(3)}</td>
+          <td style="color:${sigColor(p)};">${esc(llmSig || '--')}</td>
+          <td>${esc(s.xgbLevel || '--')}</td><td>${esc(s.fusionLevel || '--')}</td>
+          <td>${esc(s.llmLevel || '--')}</td></tr>`;
+      };
+      const ovBody = document.getElementById('ovSigTableBody');
+      if (ovBody) ovBody.innerHTML = data.signals.map(rowHtml).join('');
+
       tbody.innerHTML = data.signals.map(s => {
         const sigColor = v => v == null ? '#64748b' : probColor(v);
         const sigText = (sig, v) => sig || (v == null ? '' : (v >= 0.5 ? '下行(债涨)' : '上行(债跌)'));
@@ -4733,6 +4765,56 @@ init();
         <td style="color:#2563eb;font-weight:700;">${esc(r.fusion)}</td>
         <td>${esc(r.baseline)}</td><td>${esc(r.llm)}</td></tr>`).join('')
         : `<tr><td colspan="8">暂无近一年回测数据。</td></tr>`;
+
+      // 预测历史复盘表：逐日台账（最新发出日在前），到期后自动回填真实值与方向命中；支持按发出日筛选
+      const renderHistLedger = () => {
+        const hl = document.getElementById('histLedgerBody');
+        const sel = document.getElementById('histLedgerDateFilter');
+        const cnt = document.getElementById('histLedgerCount');
+        if (!hl) return;
+        const ledAll = (data.cleanLedger || []).slice();
+        const dates = [...new Set(ledAll.map(r => String(r['发出日'] || '')).filter(Boolean))].sort((a, b) => b.localeCompare(a));
+        if (sel) {
+          const sig = dates.join(',');
+          if (sel.dataset.dates !== sig) {
+            sel.innerHTML = '<option value="">全部日期</option>' + dates.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+            sel.dataset.dates = sig;
+          }
+          const cur = window.__histLedgerFilter || '';
+          if (!dates.includes(cur)) window.__histLedgerFilter = '';
+          sel.value = window.__histLedgerFilter || '';
+        }
+        const useCur = window.__histLedgerFilter || '';
+        const rows2 = (useCur ? ledAll.filter(r => String(r['发出日'] || '') === useCur) : ledAll)
+          .sort((a, b) => (b['发出日'] || '').localeCompare(a['发出日'] || '') || (a['周期'] || '').localeCompare(b['周期'] || ''));
+        hl.innerHTML = rows2.length ? rows2.map(r => {
+          const hit = String(r['方向命中'] || '');
+          const known = hit === '命中' || hit === '未命中';
+          const hitCell = known
+            ? `<b style="color:${hit === '命中' ? '#059669' : '#dc2626'}">${hit === '命中' ? '✓ 命中' : '✗ 未命中'}</b>`
+            : `<span style="color:#94a3b8;">待到期</span>`;
+          const pred = parseFloat(r['预测点位(%)']);
+          const real = parseFloat(r['到期真实点位(%)']);
+          const bp = (isFinite(pred) && isFinite(real)) ? Math.round((pred - real) * 100) : null;
+          return `<tr>
+          <td>${esc(r['发出日'] || '')}</td><td><b>${esc(r['周期'] || '')}</b></td><td>${esc(r['到期日'] || '')}</td>
+          <td>${esc(r['发出日收益率'] || '--')}</td><td>${esc(r['预测点位(%)'] || '--')}</td>
+          <td>${esc(r['状态'] || '')}</td><td>${isFinite(real) ? real.toFixed(4) : '--'}</td>
+          <td>${bp == null ? '--' : (bp > 0 ? '+' : '') + bp}</td><td>${hitCell}</td></tr>`;
+        }).join('') : `<tr><td colspan="9" style="color:#94a3b8;">该日期暂无台账记录。</td></tr>`;
+        if (cnt) cnt.textContent = useCur ? `显示 ${rows2.length} 条（${useCur}） / 全部 ${ledAll.length} 条` : `全部 ${ledAll.length} 条`;
+      };
+      window.__renderHistLedger = renderHistLedger;
+      renderHistLedger();
+      const selH = document.getElementById('histLedgerDateFilter');
+      if (selH && !selH.dataset.bound) {
+        selH.dataset.bound = '1';
+        selH.addEventListener('change', () => {
+          window.__histLedgerFilter = selH.value;
+          if (window.__renderHistLedger) window.__renderHistLedger();
+        });
+      }
+
       window.__sigData = data;
       if (window.__renderFwdRays) window.__renderFwdRays();
       loaded = true;
@@ -4752,6 +4834,7 @@ init();
   /* ---- 总览页：前向隐含点位射线（历史曲线 + 各周期到期点） ---- */
   const HC = { h5: '#1f77b4', h10: '#10b981', h15: '#ef4444', h20: '#9467bd' };
   let raysRenderedFor = '';
+  let fwdAvailW = 0;   // 实测的SVG可用宽度，>0 表示已校准
 
   function esc2(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
@@ -4770,23 +4853,150 @@ init();
     const sig = window.__sigData.signals || [];
     const parseYMD = str => {
       const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(str || ''));
-      return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : NaN;
+      return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : NaN; // 本地午夜，与真实收益率数据的日期口径一致
     };
-    const md = t => new Date(t).toISOString().slice(5, 10);
+    const md = t => { const d = new Date(t); return `${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
     const maturities = sig.map(s => parseYMD(s.maturity)).filter(v => isFinite(v));
     const xMax = Math.max(x1, ...maturities) + 4 * dayMs;
-    const W = 760, H = 580, L = 48, R = 16, T = 24, B = 56;
+    // 宽度按容器实际可用宽度铺满（右侧图例约占210px），高度恒为 380px，与页面其他图表一致；拉宽不拉高
+    const availW = fwdAvailW > 0 ? fwdAvailW : Math.max(640, Math.round((box.clientWidth || 1180) - 210));
+    const W = availW, H = 380, L = 48, R = 16, T = 24, B = 56;
     const plotR = W - R;
 
-    const levels = [];
+    // ---- 预测带基础分位：近两年内、间隔 h 个交易日的收益率变动绝对值的 50%/80% 分位 ----
+    const qBand = {};
     for (const s of sig) {
-      for (const k of ['xgbLevel', 'fusionLevel', 'llmLevel']) {
-        const v = parseFloat(s[k]);
-        if (isFinite(v)) levels.push(v);
+      const hNum = parseInt(String(s.horizon || '').replace(/^h/i, ''), 10);
+      if (!isFinite(hNum) || qBand[hNum]) continue;
+      const diffs = [];
+      const cutoff0 = pts[pts.length - 1].x - 730 * 864e5;
+      for (let i = hNum; i < main.length; i++) {
+        const it1 = main[i], it0 = main[i - hNum];
+        if (!it1 || !it0 || it1.date.getTime() < cutoff0) continue;
+        const d = Math.abs(it1.value - it0.value);
+        if (isFinite(d)) diffs.push(d);
+      }
+      diffs.sort((a, b) => a - b);
+      const q = f => (diffs.length ? diffs[Math.min(diffs.length - 1, Math.floor(f * diffs.length))] : 0.05);
+      qBand[hNum] = { q50: q(0.5), q80: q(0.8) };
+    }
+    // ---- 带宽自适应：滚动方向命中率（台账已到期记录，最近20条，全周期） ----
+    const ledgerAll = window.__sigData.cleanLedger || [];
+    const maturedRows = ledgerAll
+      .filter(r => r['方向命中'] === '命中' || r['方向命中'] === '未命中')
+      .slice(-20);
+    const hitCnt = maturedRows.filter(r => r['方向命中'] === '命中').length;
+    const knownCnt = maturedRows.length;
+    const hitRate = knownCnt ? hitCnt / knownCnt : null;
+    // 可靠度系数：命中率高→带窄(0.4)，命中率低→带宽(1.6)，无样本→默认1.0
+    const bandK = hitRate == null ? 1.0 : Math.min(1.6, Math.max(0.4, 0.4 + (0.7 - hitRate) * 2));
+    // 分位随路径日数插值（锚点=各周期 h，j=0 处带宽收敛为 0）
+    const hKeys = Object.keys(qBand).map(Number).sort((a, b) => a - b);
+    const qAt = (j, key) => {
+      if (!hKeys.length) return 0.05;
+      if (j <= hKeys[0]) return qBand[hKeys[0]][key] * (hKeys[0] ? j / hKeys[0] : 1);
+      for (let i = 1; i < hKeys.length; i++) {
+        if (j <= hKeys[i]) {
+          const h0 = hKeys[i - 1], h1 = hKeys[i];
+          const f = (j - h0) / (h1 - h0);
+          return qBand[h0][key] * (1 - f) + qBand[h1][key] * f;
+        }
+      }
+      return qBand[hKeys[hKeys.length - 1]][key];
+    };
+
+    // ---- 历史情景模拟路径：方向由模型给出（修正>融合>XGB 隐含点位相对当前值），形态取自近两年内
+    // 同方向、总幅度最接近该方向中位数的真实片段，平移到当前值向后延伸 —— 曲线形态真实、方向符合模型、不用未来数据 ----
+    const lastVal = pts[pts.length - 1].y;
+    const sigList = sig.map(s => {
+      const hNum = parseInt(String(s.horizon || '').replace(/^h/i, ''), 10);
+      const mt = parseYMD(s.maturity);
+      const lv = parseFloat(s.llmLevel) || parseFloat(s.fusionLevel) || parseFloat(s.xgbLevel);
+      return (isFinite(hNum) && isFinite(mt) && isFinite(lv)) ? { s, hNum, mt, lv } : null;
+    }).filter(Boolean).sort((a, b) => a.hNum - b.hNum);
+    const findTemplate = (hNum, wantDown) => {
+      const cutoff = pts[pts.length - 1].x - 730 * 864e5;
+      const cands = [];
+      for (let i = 0; i + hNum < main.length; i++) {
+        const it1 = main[i + hNum];
+        if (it1.date.getTime() < cutoff) continue;
+        const d = it1.value - main[i].value;
+        if (wantDown ? d < 0 : d > 0) {
+          // 统计片段中途的逆行总量（与方向相反的每日增量之和），用于剔除深V/剧烈折返的片段
+          let against = 0;
+          for (let j = 1; j <= hNum; j++) {
+            const inc = main[i + j].value - main[i + j - 1].value;
+            if (wantDown ? inc > 0 : inc < 0) against += Math.abs(inc);
+          }
+          cands.push({ i, d, against });
+        }
+      }
+      if (!cands.length) return null;
+      const mags = cands.map(c => Math.abs(c.d)).sort((a, b) => a - b);
+      const med = mags[Math.floor(mags.length / 2)];
+      // 先筛总幅度接近中位（±2bp）的候选，再优先选逆行最少（形态最平顺、无深V）的一段
+      const near = cands.filter(c => Math.abs(Math.abs(c.d) - med) <= 2);
+      const pool = near.length ? near : cands;
+      let best = null, bestScore = Infinity;
+      for (const c of pool) {
+        const score = c.against + Math.abs(Math.abs(c.d) - med);
+        if (score < bestScore) { bestScore = score; best = c; }
+      }
+      return best.i;
+    };
+    const addBdays = (start, k) => {
+      const d = new Date(start); let n = 0;
+      while (n < k) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w !== 0 && w !== 6) n++; }
+      return d.getTime();
+    };
+    // 单一模板生成整条路径：用最远周期（h20）的方向与形态，总幅度=该周期历史中位，避免逐段累加放大
+    const lastX = pts[pts.length - 1].x;
+    const pathVals = [{ t: lastX, v: lastVal }];
+    const endpointVals = [];
+    if (sigList.length) {
+      const far = sigList[sigList.length - 1];
+      let tpl = findTemplate(far.hNum, far.lv < lastVal);
+      if (tpl == null) tpl = findTemplate(far.hNum, !(far.lv < lastVal));
+      if (tpl != null) {
+        const inc = j => main[tpl + j].value - main[tpl].value;
+        for (let j = 1; j <= far.hNum; j++) {
+          pathVals.push({ t: addBdays(lastX, j), v: lastVal + inc(j) });
+        }
+        for (const item of sigList) {
+          if (item.hNum > far.hNum) continue;
+          endpointVals.push({ s: item.s, mt: item.mt, v: pathVals[item.hNum].v, hNum: item.hNum });
+        }
       }
     }
-    let ymin = Math.min(...pts.map(p => p.y), ...levels);
-    let ymax = Math.max(...pts.map(p => p.y), ...levels);
+
+    // ---- 方向考核带：带宽只在每个到期考核节点处由该次方向命中结果决定（命中=窄、未命中=宽），
+    // 中心始终锚定真实值（评估段=真实收益率逐日值，未来段=当前值水平），与"未来不确定性"无关。
+    // 注意：main 的 date 是 UTC 午夜口径，与台账日期（本地午夜）差 8h，因此全段统一用 YYYY-MM-DD 字符串对齐 ----
+    const realMap = {};
+    for (const it of main) realMap[it.date.toLocaleDateString('sv-SE')] = { v: it.value, ts: it.date.getTime() };
+    const dsX0 = new Date(pts[0].x).toLocaleDateString('sv-SE');
+    const dsLast = new Date(pts[pts.length - 1].x).toLocaleDateString('sv-SE');
+    const byDs = {};
+    for (const r of ledgerAll) {
+      const ds = String(r['到期日'] || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(ds) || ds < dsX0) continue;
+      if (String(r['周期'] || '').toLowerCase() !== 'h10') continue;  // 考核带只考核 h10
+      const hitFlag = r['方向命中'];
+      if (hitFlag !== '命中' && hitFlag !== '未命中') continue;
+      const hNum = parseInt(String(r['周期'] || '').replace(/^h/i, ''), 10) || 10;
+      if (!byDs[ds]) byDs[ds] = { ds, ts: parseYMD(ds), hits: 0, total: 0, hNum };
+      byDs[ds].total++;
+      if (hitFlag === '命中') byDs[ds].hits++;
+    }
+    const evalNodes = Object.values(byDs).map(n => ({ ...n, hit: n.hits * 2 >= n.total })).sort((a, b) => (a.ds < b.ds ? -1 : 1));
+    const hFar = hKeys.length ? hKeys[hKeys.length - 1] : 10;
+    const nodeHalfW = n => n.hit ? qAt(n.hNum, 'q50') * 0.5 : qAt(n.hNum, 'q80') * 1.5;  // 命中=窄，未命中=宽
+    const baseHalfW = qAt(hFar, 'q50') * bandK;                                          // 无考核结果区间的默认半宽
+
+    let bandMaxHalf = baseHalfW;
+    for (const n of evalNodes) bandMaxHalf = Math.max(bandMaxHalf, nodeHalfW(n));
+    let ymin = Math.min(...pts.map(p => p.y), ...pathVals.map(p => p.v), lastVal - bandMaxHalf);
+    let ymax = Math.max(...pts.map(p => p.y), ...pathVals.map(p => p.v), lastVal + bandMaxHalf);
     const pad = Math.max((ymax - ymin) * 0.10, 0.02);
     ymin -= pad; ymax += pad;
     const X = t => L + (t - x0) / (xMax - x0) * (plotR - L);
@@ -4805,53 +5015,153 @@ init();
     svg.push(`<text x="${(xNow - 8).toFixed(1)}" y="${(yNow - 10).toFixed(1)}" font-size="11" font-weight="bold" text-anchor="end" fill="#0f172a">${esc2(window.__sigData.yieldNow || '')}</text>`);
     svg.push(`<line x1="${xNow.toFixed(1)}" y1="${T}" x2="${xNow.toFixed(1)}" y2="${(H - B).toFixed(1)}" stroke="#cbd5e1" stroke-dasharray="3,3"/>`);
 
-    const forward = [];
-    for (const s of sig) {
-      const hNum = parseInt(String(s.horizon || '').replace(/^h/i, ''), 10);
-      if (!isFinite(hNum)) continue;
-      const c = HC[s.horizon] || '#94a3b8';
-      const lv = parseFloat(s.llmLevel) || parseFloat(s.fusionLevel) || parseFloat(s.xgbLevel);
-      const mt = parseYMD(s.maturity);
-      if (!isFinite(lv) || !isFinite(mt)) continue;
-      forward.push({ s, c, lv, mt, x: X(mt), y: Y(lv), hNum });
+    // "不变"基准线（震荡参考）：从当前点到最远到期日的水平虚线
+    if (sigList.length) {
+      const xEnd = X(sigList[sigList.length - 1].mt);
+      svg.push(`<line x1="${xNow.toFixed(1)}" y1="${Y(lastVal).toFixed(1)}" x2="${xEnd.toFixed(1)}" y2="${Y(lastVal).toFixed(1)}" stroke="#94a3b8" stroke-opacity="0.8" stroke-dasharray="2,5"/>`);
     }
-    forward.sort((a, b) => a.mt - b.mt);
+
+    // 方向考核带绘制：只画在已有真实数据的评估区间内（中心=真实值）；
+    // 节点处带宽小(命中绿)/大(未命中红)，无考核节点覆盖的评估区间为默认宽度（中性灰）；
+    // 未来段（最新交易日之后）没有真实值也没有考核结果，不画任何带，只显示预测线。
+    {
+      const NEUTRAL = 'rgba(100,116,139,0.16)';
+      const GREEN = 'rgba(16,185,129,0.30)';
+      const RED = 'rgba(239,68,68,0.28)';
+      const nodes = evalNodes.filter(n2 => realMap[n2.ds] && n2.ds <= dsLast);  // 考核节点必须在已有真实数据区间内
+      const bands = [];
+      let prevDs = dsX0, prevW = baseHalfW, prevColor = NEUTRAL;
+      for (const n of nodes) {
+        bands.push({ da: prevDs, db: n.ds, wa: prevW, wb: nodeHalfW(n), color: prevColor });
+        prevDs = n.ds; prevW = nodeHalfW(n); prevColor = n.hit ? GREEN : RED;
+      }
+      bands.push({ da: prevDs, db: dsLast, wa: prevW, wb: baseHalfW, color: prevColor });
+      for (const b of bands) {
+        const samples = [];
+        for (const it of main) {
+          const dsv = it.date.toLocaleDateString('sv-SE');
+          if (dsv >= b.da && dsv <= b.db) samples.push({ t: it.date.getTime(), c: it.value });
+        }
+        for (const d of [b.da, b.db]) {
+          if (realMap[d] && !samples.some(p2 => p2.t === realMap[d].ts)) samples.push({ t: realMap[d].ts, c: realMap[d].v });
+        }
+        samples.sort((a, c) => a.t - c.t);
+        const uniq = samples.filter((p2, i2) => i2 === 0 || p2.t !== samples[i2 - 1].t);
+        if (uniq.length < 2) continue;
+        const tsA = uniq[0].t, tsB = uniq[uniq.length - 1].t;
+        const wAt = t => b.wa + (b.wb - b.wa) * Math.min(1, Math.max(0, (t - tsA) / Math.max(tsB - tsA, 1)));
+        const up = uniq.map(p2 => ({ x: X(p2.t), y: Y(p2.c + wAt(p2.t)) }));
+        const lo = uniq.map(p2 => ({ x: X(p2.t), y: Y(p2.c - wAt(p2.t)) })).reverse();
+        svg.push(`<polygon points="${seg(up.concat(lo))}" fill="${b.color}" stroke="none"/>`);
+      }
+    }
+
+    // 模型方向·历史情景模拟路径 + 各周期到期点（路径形态来自真实历史片段）
+    const forward = endpointVals.map(e => ({ s: e.s, c: HC[e.s.horizon] || '#94a3b8', mt: e.mt, x: X(e.mt), y: Y(e.v), hNum: e.hNum }));
     for (const p of forward) {
       svg.push(`<line x1="${p.x.toFixed(1)}" y1="${T}" x2="${p.x.toFixed(1)}" y2="${(H - B).toFixed(1)}" stroke="${p.c}" stroke-opacity="0.28" stroke-dasharray="2,4"/>`);
     }
-    const pathPts = [{ x: xNow, y: yNow }, ...forward.map(p => ({ x: p.x, y: p.y }))];
-    svg.push(`<polyline points="${seg(pathPts)}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`);
-    const legendRows = [];
+    svg.push(`<polyline points="${seg(pathVals.map(p => ({ x: X(p.t), y: Y(p.v) })))}" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6,4"/>`);
     for (const p of forward) {
       svg.push(`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5" fill="${p.c}" stroke="#fff" stroke-width="1.5"/>`);
       svg.push(`<text x="${p.x.toFixed(1)}" y="${(p.y - 10).toFixed(1)}" font-size="11" font-weight="bold" text-anchor="middle" fill="${p.c}">${esc2(p.s.horizon)}</text>`);
       svg.push(`<text x="${p.x.toFixed(1)}" y="${(H - 12).toFixed(1)}" font-size="10" text-anchor="middle" fill="#64748b">${md(p.mt)}</text>`);
-      legendRows.push(`<span style="width:10px;height:10px;border-radius:50%;background:${p.c};"></span><span style="font-weight:700;color:${p.c};">${esc2(p.s.horizon)}</span><span>${esc2(md(p.mt))}</span><span style="font-weight:700;">${p.lv.toFixed(3)}</span>`);
     }
     for (const t of [0, 0.35, 0.7].map(f => x0 + (x1 - x0) * f)) {
       svg.push(`<text x="${X(t).toFixed(1)}" y="${(H - 12).toFixed(1)}" font-size="10" text-anchor="middle" fill="#94a3b8">${md(t)}</text>`);
     }
 
+    /* ---- h10：从 12-16 起的干净对照台账——到期真实点 + 方向命中（预测点位线已移除，考核只看方向） ---- */
+    const cleanRows = (window.__sigData.cleanLedger || []).filter(r => String(r['周期'] || '').toLowerCase() === 'h10');
+    const cmpRaw = [];
+    for (const r of cleanRows) {
+      const mt = parseYMD(r['到期日']);
+      const real = parseFloat(r['到期真实点位(%)']);
+      if (isFinite(mt) && isFinite(real)) cmpRaw.push({ mt, real, hit: String(r['方向命中'] || '') });
+    }
+    cmpRaw.sort((a, b) => a.mt - b.mt);
+    const cmp = cmpRaw.map(r => ({ ...r, x: X(r.mt), yr: Y(r.real) }));
+    let h10Chips = '<span style="color:#94a3b8;">台账逐日记录中，到期后回填真实值并标注方向命中</span>';
+    let h10Summary = '';
+    if (cmp.length) {
+      svg.push(`<polyline points="${seg(cmp.map(p => ({x:p.x, y:p.yr})))}" fill="none" stroke="#059669" stroke-width="2"/>`);
+      let hitN = 0, knownN = 0;
+      for (const p of cmp) {
+        const ok = p.hit === '命中';
+        const known = p.hit === '命中' || p.hit === '未命中';
+        if (known) { knownN++; if (ok) hitN++; }
+        svg.push(`<circle cx="${p.x.toFixed(1)}" cy="${p.yr.toFixed(1)}" r="3.5" fill="#059669"/>`);
+        if (known) {
+          svg.push(`<text x="${p.x.toFixed(1)}" y="${(p.yr - 7).toFixed(1)}" font-size="12" font-weight="bold" text-anchor="middle" fill="${ok ? '#059669' : '#dc2626'}">${ok ? '✓' : '✗'}</text>`);
+        }
+      }
+      h10Chips = cmp.map(p => {
+        const ok = p.hit === '命中';
+        const known = p.hit === '命中' || p.hit === '未命中';
+        return `<span style="display:inline-block;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:1px 7px;font-size:10px;">${md(p.mt)} <b style="color:${ok ? '#059669' : '#dc2626'}">${known ? (ok ? '✓命中' : '✗未中') : '—'}</b></span>`;
+      }).join('');
+      h10Summary = knownN ? `方向命中 ${hitN}/${knownN}（已到期 ${cmp.length} 期）` : `已到期 ${cmp.length} 期，等待回填方向判定`;
+    }
+
     const legend = `
-      <div style="font-weight:700;color:#334155;margin-bottom:5px;">前向点位</div>
-      <div style="display:grid;grid-template-columns:10px 28px 46px 48px;gap:5px 6px;align-items:center;">${legendRows.join('')}</div>
-      <div style="margin-top:8px;padding-top:6px;border-top:1px solid #f1f5f9;color:#475569;font-size:11px;line-height:1.7;">
+      <div style="font-weight:700;color:#334155;margin-bottom:5px;">方向预测 · 历史情景模拟</div>
+      <div style="color:#475569;font-size:11px;line-height:1.7;">
         <div><span style="display:inline-block;width:14px;border-top:2px solid #0f172a;vertical-align:middle;margin-right:5px;"></span>实际收益率（历史）</div>
-        <div><span style="display:inline-block;width:14px;border-top:2px dashed #2563eb;vertical-align:middle;margin-right:5px;"></span>最新信号未来路径</div>
+        <div><span style="display:inline-block;width:14px;border-top:2px dashed #2563eb;vertical-align:middle;margin-right:5px;"></span>模型方向路径（历史情景模拟）</div>
+        <div><span style="display:inline-block;width:14px;height:9px;background:rgba(16,185,129,0.4);border:1px solid rgba(16,185,129,0.6);vertical-align:middle;margin-right:5px;"></span>h10 考核节点·方向命中：带宽收窄</div>
+        <div><span style="display:inline-block;width:14px;height:9px;background:rgba(239,68,68,0.35);border:1px solid rgba(239,68,68,0.5);vertical-align:middle;margin-right:5px;"></span>h10 考核节点·方向未命中：带宽放大</div>
+        <div><span style="display:inline-block;width:14px;height:9px;background:rgba(100,116,139,0.25);border:1px solid rgba(100,116,139,0.4);vertical-align:middle;margin-right:5px;"></span>无考核结果区间（默认宽度）</div>
+        <div><span style="display:inline-block;width:14px;border-top:2px solid #059669;vertical-align:middle;margin-right:5px;"></span>h10 到期真实</div>
+        <div><span style="font-weight:700;color:#059669;margin-right:5px;">✓</span>方向命中　<span style="font-weight:700;color:#dc2626;margin-right:5px;">✗</span>方向未命中</div>
+        <div style="color:#94a3b8;">带宽只表达各考核节点的方向对错（对=窄、错=宽），中心锚定真实值，与未来不确定性无关；蓝虚线为模型方向情景路径，仅代表方向观点。</div>
+        <div style="color:#059669;font-weight:600;">带宽自适应：${knownCnt ? `近${knownCnt}期方向命中 ${Math.round(hitRate * 100)}% → 系数 ${bandK.toFixed(2)}` : '暂无到期样本，当前为默认宽度'}（命中率高带收窄、命中率低带放宽）</div>
+      </div>
+      <div style="margin-top:8px;padding-top:6px;border-top:1px solid #f1f5f9;">
+        <div style="color:#334155;font-weight:700;font-size:11px;margin-bottom:5px;">h10 逐日方向命中（预测方向 vs 真实变动）</div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px;">${h10Chips}</div>
+        ${h10Summary ? `<div style="color:#64748b;font-size:10px;margin-top:5px;">${esc2(h10Summary)}</div>` : ''}
       </div>
       <div style="margin-top:8px;padding-top:6px;border-top:1px solid #f1f5f9;color:#64748b;font-size:11px;">共同起点<br><b style="color:#0f172a;">${esc2(window.__sigData.asof || '')}</b> ${esc2(window.__sigData.yieldNow || '')}</div>
     `;
-    // 让卡片变为弹性列布局，图表纵向填满，消除下方留白
+    // 卡片用普通列布局（不做 flex-grow），图高由 SVG 的 380px 固定，绝不随容器纵向拉伸
     const card = box.closest('.card');
     if (card) { card.style.display = 'flex'; card.style.flexDirection = 'column'; card.classList.add('fwd-card'); }
-    box.style.cssText = 'display:flex;flex-direction:column;flex:1 1 auto;width:100%;min-height:230px;';
+    box.style.cssText = 'display:flex;flex-direction:column;width:100%;min-height:380px;';
     box.innerHTML = `<div class="fwd-row"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${svg.join('')}</svg><div class="fwd-legend">${legend}</div></div>`;
+    // 首次渲染后实测SVG真实宽度；与估算偏差>6px则用实测值重绘一次，保证宽度铺满且高度恒为380
+    if (!fwdAvailW) {
+      const svgEl = box.querySelector('svg');
+      const realW = svgEl ? Math.round(svgEl.getBoundingClientRect().width) : 0;
+      if (realW > 0 && Math.abs(realW - W) > 6) {
+        fwdAvailW = realW;
+        raysRenderedFor = '';
+        renderForwardRays();
+        return;
+      }
+    }
     const t = document.getElementById('fwdRayTitle');
-    if (t) t.textContent = `实际走势 vs 模型前向点位（${window.__sigData.asof}发出）`;
+    if (t) t.textContent = `实际走势 vs 模型方向情景路径（${window.__sigData.asof}发出）`;
     raysRenderedFor = window.__sigData.asof;
   }
 
   window.__renderFwdRays = renderForwardRays;
+  // 窗口变宽/变窄时只按新宽度重绘，viewBox 高度始终 380，图不会被整体放大
+  let fwdResizeTimer = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(fwdResizeTimer);
+    fwdResizeTimer = setTimeout(() => {
+      const b = document.getElementById('fwdRayBox');
+      const s = b && b.querySelector('svg');
+      if (!s) return;
+      const realW = Math.round(s.getBoundingClientRect().width);
+      const curW = fwdAvailW > 0 ? fwdAvailW : parseInt((s.getAttribute('viewBox') || '0 0 0 0').split(' ')[2], 10);
+      if (realW > 0 && Math.abs(realW - curW) > 6) {
+        fwdAvailW = realW;
+        raysRenderedFor = '';
+        renderForwardRays();
+      }
+    }, 200);
+  });
   const raysTimer = setInterval(() => {
     renderForwardRays();
     if (raysRenderedFor) clearInterval(raysTimer);

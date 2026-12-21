@@ -6,7 +6,7 @@
 $ErrorActionPreference = 'Continue'
 $Dir    = 'D:\Python\10_year_bond_show-main\10_year_bond_show-main\bond_show'
 $Proj   = 'D:\Python\10_year_bond_show-main\10_year_bond_show-main'
-$Py     = 'C:\Users\wfzha\anaconda3\python.exe'
+$Py     = 'C:\Users\wfzha\.workbuddy\binaries\python\envs\default\Scripts\python.exe'
 $LogDir = Join-Path $Dir 'server_logs'
 if (-not (Test-Path -LiteralPath $LogDir)) { New-Item -ItemType Directory -Path $LogDir -Force | Out-Null }
 $LogFile = Join-Path $LogDir ('service_{0}.log' -f (Get-Date -Format 'yyyyMMdd'))

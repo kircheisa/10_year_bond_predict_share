@@ -2,7 +2,7 @@
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
-set "PY=C:\Users\wfzha\anaconda3\python.exe"
+set "PY=C:\Users\wfzha\.workbuddy\binaries\python\envs\default\Scripts\python.exe"
 set "XLSX=%~dp0data_ori\2026_ori_data_new.xlsx"
 
 if not exist "%PY%" (
@@ -27,7 +27,8 @@ rem 用 Python/pywin32 按完整路径刷新保存，避免 GetActiveObject 抓�
 ping -n 4 127.0.0.1 >nul
 
 :chain
-if exist "%~dp0_torch_gpu\torch" set "PYTHONPATH=%~dp0_torch_gpu"
+rem _torch_gpu 下的 GPU torch DLL 加载失败；venv 自带可用 CPU torch，不再注入该路径
+rem if exist "%~dp0_torch_gpu\torch" set "PYTHONPATH=%~dp0_torch_gpu"
 echo [4/5] Feature rebuild + prediction chain (30/32/38/40/41/42/43/44)...
 "%PY%" -X utf8 "%~dp0run_pipeline.py" --keep-going %*
 set "RC=%ERRORLEVEL%"

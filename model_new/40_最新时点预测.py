@@ -47,10 +47,19 @@ YCOL = "中国:国债到期收益率:10年"
 NETBUY = ["净买入：券商自营", "净买入：保险", "净买入：基金",
           "净买入：理财", "净买入：货币基金"]
 
+def _xgb_device() -> str:
+    """有 CUDA 显卡时用 cuda，否则回退 cpu，避免无显卡环境硬跑 CUDA 参数。"""
+    try:
+        import torch
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    except Exception:
+        return "cpu"
+
+
 PARAMS = dict(max_depth=3, n_estimators=600, learning_rate=0.05,
               min_child_weight=8.0, reg_alpha=0.5, reg_lambda=2.0,
               subsample=0.8, colsample_bytree=0.8, tree_method="hist",
-              device="cuda",
+              device=_xgb_device(),
               random_state=42, eval_metric="logloss", n_jobs=4)
 HORIZONS = [(5, "43v3_labels_bin.csv"), (10, "43v3_labels_bin_h10.csv"),
             (15, "43v3_labels_bin_h15.csv"), (20, "43v3_labels_bin_h20.csv")]
@@ -231,7 +240,8 @@ def predict_asof(feats: pd.DataFrame, y: pd.Series, asof: pd.Timestamp,
         p = float(m.predict_proba(feats.loc[[asof]])[:, 1][0])
         p_nn, nn_src = (get_nn_probas(nn17, feats, lab, asof, h, retrain)
                         if with_nn else (float("nan"), "-"))
-        p_fu = (p + p_nn) / 2
+        # NN 不可用（--no-nn 或训练失败）时融合退化为 XGB，避免 NaN 污染信号与 LLM 修正
+        p_fu = (p + p_nn) / 2 if pd.notna(p_nn) else p
         med_bp = ((y.shift(-h) - y).abs().dropna()
                   [lambda s: s.index >= (asof - pd.Timedelta(days=730))].median() * 100)
         rows.append({"周期": f"h{h}", "到期日": bd[h].date().isoformat(),

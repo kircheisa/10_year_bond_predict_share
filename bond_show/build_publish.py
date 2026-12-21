@@ -111,6 +111,14 @@ def build_signal_snapshot() -> dict:
         signals.append(s)
     history = sorted(ledger, key=lambda r: (r.get("发出日", ""), r.get("周期", "")),
                      reverse=True)[:12]
+    # 预测台账表：按(发出日,周期)关联 LLM 修正，与 news_proxy.py 保持一致
+    fix_by_key = {(r.get("发出日"), r.get("周期")): r for r in fixes}
+    for hrow in history:
+        fx = fix_by_key.get((hrow.get("发出日"), hrow.get("周期")))
+        if fx:
+            hrow["修正概率"] = fx.get("修正概率", "")
+            hrow["修正分级"] = fx.get("修正分级", "")
+            hrow["修正信号"] = fx.get("修正信号", "")
     latest_fix = max(fixes, key=lambda r: r.get("发出日", "")) if fixes else None
     return {
         "ok": True, "asof": asof,

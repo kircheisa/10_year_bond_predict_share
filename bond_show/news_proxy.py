@@ -527,6 +527,15 @@ def load_signal() -> Dict[str, Any]:
         signals.append(s)
     history = sorted(ledger, key=lambda r: (r.get("发出日", ""), r.get("周期", "")),
                      reverse=True)[:12]
+    # 预测台账表：按(发出日,周期)关联 LLM 修正，补上修正概率/分级/信号；
+    # 早期记录未跑 41 脚本、无修正值时留空，前端显示 "--"（属正常）
+    fix_by_key = {(r.get("发出日"), r.get("周期")): r for r in fixes}
+    for hrow in history:
+        fx = fix_by_key.get((hrow.get("发出日"), hrow.get("周期")))
+        if fx:
+            hrow["修正概率"] = fx.get("修正概率", "")
+            hrow["修正分级"] = fx.get("修正分级", "")
+            hrow["修正信号"] = fx.get("修正信号", "")
     latest_fix = max(fixes, key=lambda r: r.get("发出日", "")) if fixes else None
     return {
         "ok": True, "asof": asof,
@@ -534,6 +543,9 @@ def load_signal() -> Dict[str, Any]:
         "mode": rows[0].get("特征口径", "") if rows else "",
         "signals": signals, "history": history,
         "simHistory": _build_sim_history(ledger, fixes),
+        # 干净对照台账：从 2026-12-16 起的「当日预测 → 未来真实」记录，供 h10 逐日对比专用
+        "cleanLedger": _read_csv_rows(
+            os.path.join(PROJECT_DIR, "data_new", "out", "逐日预测实况对照.csv")),
         "llmSentiment": (latest_fix.get("债市情绪", "") if latest_fix else ""),
         "llmSentimentScope": "指修正方向，非最终信号",
         "backtestAccuracy": _read_csv_rows(

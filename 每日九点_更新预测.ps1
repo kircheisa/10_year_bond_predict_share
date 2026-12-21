@@ -11,7 +11,7 @@ $Proj   = 'D:\Python\10_year_bond_show-main\10_year_bond_show-main'
 $LogDir = Join-Path $Proj 'data_new\run_logs'
 if (-not (Test-Path -LiteralPath $LogDir)) { New-Item -ItemType Directory -Path $LogDir -Force | Out-Null }
 $Stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
-$py       = 'C:\Users\wfzha\anaconda3\python.exe'
+$py       = 'C:\Users\wfzha\.workbuddy\binaries\python\envs\default\Scripts\python.exe'
 $pipeline = Join-Path $Proj 'bond_show\daily_pipeline.py'
 $batOut = Join-Path $LogDir ("bat_stdout_{0}.log" -f $Stamp)
 $batErr = Join-Path $LogDir ("bat_stderr_{0}.log" -f $Stamp)
